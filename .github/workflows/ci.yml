@@ -135,3 +135,69 @@ jobs:
 
       - name: Build renderer
         run: npm run vite:build
+
+  macos-test:
+    name: macOS arm64 test and pack
+    # macos-15 is an Apple silicon (arm64) image. macos-14 was retired on
+    # 2026-11-02, so pin the newest stable label instead of macos-latest to
+    # keep image changes deliberate, as the Linux and Windows jobs do.
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install
+        run: npm ci
+
+      - name: Confirm the runner and Electron are arm64
+        run: |
+          test "$(uname -m)" = "arm64"
+          file node_modules/electron/dist/Electron.app/Contents/MacOS/Electron | grep -q arm64
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests and coverage (Electron ABI)
+        run: npm run test:coverage
+
+      - name: Build renderer
+        run: npm run vite:build
+
+      - name: Install Playwright Chromium for stylesheet checks
+        run: npx playwright install chromium
+
+      # macOS runners have a window server, so the smoke specs need no xvfb.
+      - name: Electron production smoke test
+        run: npm run test:electron-smoke
+
+      - name: Upload smoke diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: electron-smoke-diagnostics-macos
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+
+      # build.mac.target is empty, so --dir only proves the app bundle packs
+      # for arm64; installers are a separate task. Signing is off because the
+      # runner has no identity.
+      - name: Electron pack (no installers)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dir --arm64 --publish=never
+
+      - name: Check the packed app is arm64
+        run: |
+          app="dist/mac-arm64/VideoSwarm.app"
+          test -d "$app"
+          file "$app/Contents/MacOS/VideoSwarm" | grep -q arm64
+          find "$app" -name 'better_sqlite3.node' -exec file {} \; | grep -q arm64
