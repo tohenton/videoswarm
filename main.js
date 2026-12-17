@@ -14,6 +14,9 @@ const {
   protocol,
   Tray,
 } = require("electron");
+// Must run before any FFmpeg/ffprobe lookup so Finder-launched macOS builds
+// can find Homebrew's binaries.
+require("./main/macos-path").applyMacToolPath();
 const ownsSingleInstanceLock = app.requestSingleInstanceLock();
 if (!ownsSingleInstanceLock) {
   app.quit();
@@ -2277,7 +2280,10 @@ async function createWindow() {
       v8CacheOptions: "bypassHeatCheck",
     },
     icon: iconPath,
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    // The renderer defines no -webkit-app-region drag area, so a hidden
+    // title bar would leave the macOS window impossible to move and put the
+    // traffic lights over the top bar. Keep the standard title bar everywhere.
+    titleBarStyle: "default",
     title: `Video Swarm v${appVersion}`,
   });
   mainWindow = createdWindow;

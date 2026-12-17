@@ -20,10 +20,13 @@ template: |
     - `VideoSwarm-*-linux.deb`: Install on Debian/Ubuntu with
       `sudo apt install ./VideoSwarm-*-linux.deb`, then launch `video-swarm`;
       the package configures Chromium's SUID sandbox helper
+  - **macOS (Apple silicon)**
+    - `VideoSwarm-*-mac-arm64.dmg` / `.zip`: Not notarized; on first launch use
+      System Settings > Privacy & Security > Open Anyway
 
   ## Assets & checksums
-  - The release workflow attaches the Windows installer/portable build and the
-    Linux `.deb` to a draft release.
+  - The release workflow attaches the Windows installer/portable build, the
+    Linux `.deb` and the macOS arm64 `.dmg`/`.zip` to a draft release.
   - SHA256 checksums are included in the generated release notes.
 
   ## Notes
