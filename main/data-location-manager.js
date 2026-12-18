@@ -96,8 +96,9 @@ function readBootstrapConfig(candidate) {
 }
 
 class DataLocationManager {
-  constructor({ app, dialog, homeDir = os.homedir() }) {
+  constructor({ app, dialog, homeDir = os.homedir(), platform = process.platform }) {
     this.app = app;
+    this.platform = platform;
     this.dialog = dialog;
     this.homeDir = path.resolve(homeDir);
     this.config = { ...DEFAULT_CONFIG };
@@ -132,7 +133,11 @@ class DataLocationManager {
       this.app.setPath("userData", resolvedTarget);
     }
 
-    this.portablePresetPath = path.join(this.resolveAppFolder(), "VideoSwarmData");
+    // A portable data folder beside the executable would sit inside the
+    // macOS app bundle, so macOS packaged builds offer no portable preset.
+    this.portablePresetPath = this.isInsideMacAppBundle()
+      ? null
+      : path.join(this.resolveAppFolder(), "VideoSwarmData");
 
     return {
       effectivePath: this.effectivePath,
@@ -161,10 +166,20 @@ class DataLocationManager {
     return null;
   }
 
+  // In a packaged macOS build the executable lives in
+  // VideoSwarm.app/Contents/MacOS. Writing there adds an unsealed file to the
+  // signed bundle, so `codesign --verify` fails and Gatekeeper can treat a
+  // downloaded copy as damaged.
+  isInsideMacAppBundle() {
+    return this.platform === "darwin" && Boolean(this.app?.isPackaged);
+  }
+
   getBootstrapCandidates() {
     const candidates = [];
-    const appFolder = this.resolveAppFolder();
-    candidates.push(path.join(appFolder, "videoswarm-bootstrap.json"));
+    if (!this.isInsideMacAppBundle()) {
+      const appFolder = this.resolveAppFolder();
+      candidates.push(path.join(appFolder, "videoswarm-bootstrap.json"));
+    }
 
     const homeFallback = path.join(this.homeDir, ".videoswarm");
     candidates.push(path.join(homeFallback, "videoswarm-bootstrap.json"));
