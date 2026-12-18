@@ -91,7 +91,7 @@
   "build": {
     "appId": "com.cerzi.videoswarm",
     "productName": "VideoSwarm",
-    "afterPack": "./scripts/linux-fix.js",
+    "afterPack": "./scripts/after-pack.js",
     "directories": {
       "output": "dist",
       "buildResources": "assets"
@@ -136,7 +136,27 @@
       "artifactName": "VideoSwarm-${version}-win-${arch}-Portable.${ext}"
     },
     "mac": {
-      "target": []
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "VideoSwarm-${version}-mac-${arch}.${ext}",
+      "icon": "icons/videoswarm.png",
+      "category": "public.app-category.video",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "darkModeSupport": true
     },
     "linux": {
       "target": [

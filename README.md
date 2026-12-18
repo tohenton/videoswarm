@@ -172,8 +172,9 @@ Traditional file browsers show static thumbnails and provide limited ways to com
 - The app is designed primarily for many short clips. Long, high-resolution,
   or uncapped workloads remain hardware-sensitive even though 1,000- and
   6,000-item library gates are covered.
-- Release artifacts currently target Windows x64 and Debian/Ubuntu x64. Linux
-  releases are `.deb`-only; there is no portable Linux, macOS, mobile, or web
+- Release artifacts currently target Windows x64, Debian/Ubuntu x64 and macOS
+  on Apple silicon (arm64). Linux releases are `.deb`-only; the macOS build is
+  not notarized and there is no Intel macOS, portable Linux, mobile, or web
   release.
 
 ---
@@ -232,6 +233,26 @@ If `apt` returns an error after it has configured Video Swarm, check the
 [Linux package troubleshooting guide](docs/troubleshooting/linux-deb-installation.md)
 before reinstalling. Apt can finish installing this package and then fail while
 retrying an unrelated pending kernel or DKMS transaction.
+
+### macOS release installation
+
+The macOS release runs on Apple silicon (arm64) only. Download
+`VideoSwarm-*-mac-arm64.dmg` from the
+[latest release](https://github.com/Cerzi/videoswarm/releases), open it and
+drag VideoSwarm to Applications. A `.zip` of the same app is published too.
+
+The app carries only an ad-hoc signature and is not notarized by Apple, so the
+first launch is blocked with a message that macOS cannot verify the developer.
+Open System Settings > Privacy & Security and choose **Open Anyway**, or clear
+the download quarantine from Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/VideoSwarm.app
+```
+
+Sequence export, proxies and some metadata probing use FFmpeg. Install it with
+`brew install ffmpeg`; the app also looks in `/opt/homebrew/bin`,
+`/usr/local/bin` and `/opt/local/bin` when launched from Finder.
 
 ### Prerequisites
 - **Node.js 22.12.0 or later**

@@ -87,6 +87,9 @@ Expected current test behavior: the suite passes, but some tests print known Rea
 - `src/app/hooks/`: app-level hooks for Electron folder lifecycle, filters, masonry layout, metadata actions, and zoom controls.
 - `src/services/thumbService.js`: renderer thumbnail capture/cache coordination for drag thumbnails.
 - `src/config/`: feature flags and support/donation content.
+- `scripts/after-pack.js`: electron-builder's single afterPack hook; it runs
+  `scripts/linux-fix.js` and `scripts/mac-adhoc-sign.js`, which ad-hoc signs
+  the macOS app because no Developer ID is available.
 - `scripts/linux-fix.js`: electron-builder Linux packaging support that keeps
   Chromium sandboxing enabled. The supported Linux release is the installed
   `.deb`, whose package lifecycle configures the bundled SUID sandbox helper.
@@ -146,7 +149,8 @@ Expected current test behavior: the suite passes, but some tests print known Rea
 - Keep the version in `package.json` and npm-generated `package-lock.json`
   aligned with the release tag after removing its leading `v`.
 - Pushing a `v*` tag runs `.github/workflows/release.yml`. The workflow expects
-  exactly one Linux `.deb` and two Windows `.exe` files, installs and launches
+  exactly one Linux `.deb`, two Windows `.exe` files and a macOS arm64 `.dmg`
+  and `.zip`, installs and launches
   the `.deb` sandboxed, generates checksums, and creates a **draft** GitHub
   release. A maintainer must inspect and publish that draft.
 - Tags containing `-rc`, `-beta`, or `-alpha` create prereleases. GitHub does

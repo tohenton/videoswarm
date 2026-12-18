@@ -27,6 +27,11 @@ jobs:
           # node-gyp 10 cannot discover the VS 18 image on windows-latest.
           - os: windows-2022
             artifact-name: windows
+          # Apple silicon only. Unsigned apart from an ad-hoc signature
+          # (scripts/mac-adhoc-sign.js): there is no Developer ID or
+          # notarization, so users confirm the first launch themselves.
+          - os: macos-15
+            artifact-name: mac
 
     steps:
       - name: Checkout
@@ -77,6 +82,29 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npm run electron:dist
 
+      - name: Build macOS arm64 application
+        if: matrix.artifact-name == 'mac'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm run vite:build
+          npx electron-builder --mac --arm64 --publish=never
+
+      - name: Verify macOS arm64 application
+        if: matrix.artifact-name == 'mac'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="dist/mac-arm64/VideoSwarm.app"
+          test -d "$app"
+          lipo -archs "$app/Contents/MacOS/VideoSwarm" | grep -qx arm64
+          sqlite_node="$(find "$app/Contents/Resources" -name better_sqlite3.node -print -quit)"
+          test -n "$sqlite_node"
+          lipo -archs "$sqlite_node" | grep -qx arm64
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -q "Signature=adhoc"
+          test -f "$app/Contents/Resources/VideoSwarm.icns" || test -f "$app/Contents/Resources/icon.icns"
+
       - name: Install and smoke-test Linux Debian package
         if: matrix.artifact-name == 'linux'
         shell: bash
@@ -120,6 +148,12 @@ jobs:
             mapfile -t assets < <(find dist -maxdepth 1 -type f -name "VideoSwarm-*-linux.deb" | sort)
             if [ "${#assets[@]}" -ne 1 ]; then
               echo "Expected exactly one Linux release asset, found ${#assets[@]}"
+              exit 1
+            fi
+          elif [ "${{ matrix.artifact-name }}" = "mac" ]; then
+            mapfile -t assets < <(find dist -maxdepth 1 -type f \( -name "VideoSwarm-*-mac-arm64.dmg" -o -name "VideoSwarm-*-mac-arm64.zip" \) | sort)
+            if [ "${#assets[@]}" -ne 2 ]; then
+              echo "Expected one macOS arm64 .dmg and one .zip, found ${#assets[@]}"
               exit 1
             fi
           else
@@ -167,19 +201,20 @@ jobs:
 
           mapfile -t linux_assets < <(find all-artifacts -maxdepth 3 -type f -name "VideoSwarm-*-linux.deb" | sort)
           mapfile -t windows_assets < <(find all-artifacts -maxdepth 3 -type f -name "VideoSwarm-*-win-x64*.exe" | sort)
-          if [ "${#linux_assets[@]}" -ne 1 ] || [ "${#windows_assets[@]}" -ne 2 ]; then
-            echo "Expected one Linux .deb and two Windows executables"
-            echo "Found ${#linux_assets[@]} Linux and ${#windows_assets[@]} Windows assets"
+          mapfile -t mac_assets < <(find all-artifacts -maxdepth 3 -type f \( -name "VideoSwarm-*-mac-arm64.dmg" -o -name "VideoSwarm-*-mac-arm64.zip" \) | sort)
+          if [ "${#linux_assets[@]}" -ne 1 ] || [ "${#windows_assets[@]}" -ne 2 ] || [ "${#mac_assets[@]}" -ne 2 ]; then
+            echo "Expected one Linux .deb, two Windows executables and a macOS .dmg and .zip"
+            echo "Found ${#linux_assets[@]} Linux, ${#windows_assets[@]} Windows and ${#mac_assets[@]} macOS assets"
             exit 1
           fi
-          cp "${linux_assets[@]}" "${windows_assets[@]}" release-files/
+          cp "${linux_assets[@]}" "${windows_assets[@]}" "${mac_assets[@]}" release-files/
 
           echo "Final release files:"
           ls -la release-files/
 
           FILE_COUNT=$(find release-files -type f | wc -l)
-          if [ "$FILE_COUNT" -ne 3 ]; then
-            echo "Expected 3 release files, found $FILE_COUNT"
+          if [ "$FILE_COUNT" -ne 5 ]; then
+            echo "Expected 5 release files, found $FILE_COUNT"
             exit 1
           fi
 
@@ -223,6 +258,16 @@ jobs:
               \`video-swarm\`
             - Portable AppImages and production no-sandbox launches are not
               supported
+          - **macOS (Apple silicon)**
+            - \`VideoSwarm-*-mac-arm64.dmg\`: Drag Video Swarm to Applications
+            - \`VideoSwarm-*-mac-arm64.zip\`: The same app as a zip archive
+            - The app is not notarized. On first launch macOS says it cannot
+              verify the developer; open System Settings > Privacy & Security
+              and choose **Open Anyway**, or run
+              \`xattr -dr com.apple.quarantine /Applications/VideoSwarm.app\`
+            - Intel Macs are not supported
+            - For sequence export and proxies, install FFmpeg with
+              \`brew install ffmpeg\`
 
           ## Checksums (SHA256)
 

@@ -45,6 +45,7 @@ body:
         - Windows installer
         - Windows portable
         - Linux deb package
+        - macOS dmg/zip (Apple silicon)
         - Development checkout
         - Other
     validations:
@@ -54,8 +55,8 @@ body:
     id: operating_system
     attributes:
       label: Operating system
-      description: Include the Windows version or Linux distribution and version.
-      placeholder: Ubuntu 24.04 / Windows 11 24H2
+      description: Include the Windows, macOS or Linux distribution version.
+      placeholder: Ubuntu 24.04 / Windows 11 24H2 / macOS 15.2
     validations:
       required: true
 

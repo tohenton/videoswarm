@@ -183,4 +183,36 @@ describe("data location persistence", () => {
     expect(app.relaunch).toHaveBeenCalledOnce();
     expect(app.exit).toHaveBeenCalledWith(0);
   });
+  it("never writes into a packaged macOS app bundle", async () => {
+    const bundleExecutableDir = path.join(basePath, "VideoSwarm.app", "Contents", "MacOS");
+    fs.mkdirSync(bundleExecutableDir, { recursive: true });
+    vi.spyOn(process, "execPath", "get").mockReturnValue(
+      path.join(bundleExecutableDir, "VideoSwarm")
+    );
+    app.isPackaged = true;
+    const homeDir = path.join(basePath, "home");
+    const manager = new DataLocationManager({ app, dialog, homeDir, platform: "darwin" });
+    manager.bootstrap([]);
+    manager.config.preferredDataDir = path.join(basePath, "chosen");
+
+    const configPath = await manager.saveConfig();
+
+    expect(configPath).toBe(path.join(homeDir, ".videoswarm", "videoswarm-bootstrap.json"));
+    expect(fs.readdirSync(bundleExecutableDir)).toEqual([]);
+    expect(manager.portablePresetPath).toBeNull();
+  });
+
+  it("keeps the portable app-folder config on packaged Windows and Linux builds", () => {
+    const executableDir = path.join(basePath, "app");
+    vi.spyOn(process, "execPath", "get").mockReturnValue(path.join(executableDir, "VideoSwarm"));
+    app.isPackaged = true;
+    for (const platform of ["win32", "linux"]) {
+      const manager = new DataLocationManager({ app, dialog, homeDir: basePath, platform });
+      expect(manager.getBootstrapCandidates()[0]).toBe(
+        path.join(executableDir, "videoswarm-bootstrap.json")
+      );
+      manager.bootstrap([]);
+      expect(manager.portablePresetPath).toBe(path.join(executableDir, "VideoSwarmData"));
+    }
+  });
 });
